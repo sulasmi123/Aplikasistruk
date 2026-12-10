@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Struk Produk & Bukti Scan Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .font-mono-receipt {
+      font-family: var(--font-mono);
+    }
+
+    /* Tampilan Kertas Struk Putih Murni */
+    .thermal-receipt {
+      background-color: #ffffff;
+      color: #111827;
+      box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.06);
+      position: relative;
+    }
+
+    .receipt-sawtooth-top {
+      background-image: linear-gradient(135deg, #f1f5f9 50%, transparent 50%), linear-gradient(225deg, #f1f5f9 50%, transparent 50%);
+      background-position: top left;
+      background-size: 16px 10px;
+      background-repeat: repeat-x;
+      height: 10px;
+      width: 100%;
+    }
+
+    .receipt-sawtooth-bottom {
+      background-image: linear-gradient(45deg, #ffffff 50%, transparent 50%), linear-gradient(315deg, #ffffff 50%, transparent 50%);
+      background-position: bottom left;
+      background-size: 16px 10px;
+      background-repeat: repeat-x;
+      height: 10px;
+      width: 100%;
+    }
+
+    .dashed-divider {
+      border-top: 1.5px dashed #cbd5e1;
+    }
+
+    /* Mode Cetak Bersih */
+    @media print {
+      body {
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+      .thermal-receipt {
+        box-shadow: none !important;
+        border: none !important;
+        width: 100% !important;
+        max-width: var(--print-receipt-width, 80mm) !important;
+        margin: 0 auto !important;
+      }
+      .receipt-sawtooth-top,
+      .receipt-sawtooth-bottom {
+        display: none !important;
+      }
+    }
+
+    /* Ukuran Struk 58mm vs 80mm */
+    .receipt-size-58mm {
+      max-width: 280px !important;
+      --print-receipt-width: 58mm;
+    }
+    .receipt-size-58mm .thermal-receipt {
+      padding-left: 12px !important;
+      padding-right: 12px !important;
+      font-size: 10.5px !important;
+    }
+    .receipt-size-80mm {
+      max-width: 380px !important;
+      --print-receipt-width: 80mm;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast / Notifikasi Non-Blocking -->
+  <div id="toast-banner" class="no-print fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl transition-all duration-300">
+    <div class="flex items-center gap-3">
+      <span id="toast-icon" class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300">✓</span>
+      <span id="toast-message">Pesan</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="no-print sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-md shadow-blue-600/20">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-slate-900 sm:text-lg">StrukScan Studio</h1>
+          <p class="text-xs text-slate-500">Edit Struk Token Listrik, Tagihan & Bukti Transfer</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button type="button" id="btn-reset-demo" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.99] sm:text-sm">
+          Isi Contoh
+        </button>
+        <button type="button" id="btn-download-png" class="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 active:scale-[0.99] sm:text-sm">
+          Simpan PNG
+        </button>
+        <button type="button" id="btn-print-receipt" class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.99] sm:text-sm">
+          Cetak Struk
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div class="grid grid-cols-1 gap-7 lg:grid-cols-12 lg:items-start">
+
+      <!-- Left Column: Editor & Auto-Scan Controls -->
+      <section class="no-print space-y-6 lg:col-span-7">
+
+        <!-- 1. Pilih Jenis Produk Struk -->
+        <div class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">1. Jenis Produk Struk</h2>
+              <p class="mt-0.5 text-sm text-slate-600">Pilih format data yang sesuai dengan transaksi produk Anda.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3" id="product-type-tabs">
+            <button type="button" data-type="token" class="product-tab flex flex-col items-start rounded-2xl border-2 border-blue-600 bg-blue-50/70 p-3.5 text-left transition">
+              <span class="mb-1.5 inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white">⚡</span>
+              <span class="text-sm font-bold text-slate-900">Token Listrik</span>
+              <span class="mt-0.5 text-xs text-slate-600">20-digit token, IDPEL, kWh</span>
+            </button>
+
+            <button type="button" data-type="tagihan" class="product-tab flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-slate-300 hover:bg-slate-50">
+              <span class="mb-1.5 inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-700">🧾</span>
+              <span class="text-sm font-bold text-slate-900">Cetak Tagihan</span>
+              <span class="mt-0.5 text-xs text-slate-600">PLN pascabayar, PDAM, BPJS, internet</span>
+            </button>
+
+            <button type="button" data-type="transfer" class="product-tab flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-slate-300 hover:bg-slate-50">
+              <span class="mb-1.5 inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-sm font-bold text-slate-700">🏦</span>
+              <span class="text-sm font-bold text-slate-900">Bukti Transfer</span>
+              <span class="mt-0.5 text-xs text-slate-600">Bank pengirim, penerima, no. ref</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Upload Bukti Struk & Scan Otomatis AI -->
+        <div class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-blue-600">2. Upload & Scan Bukti Struk Otomatis</h2>
+              <p class="mt-0.5 text-sm text-slate-600">Upload foto bukti struk/mutasi/tagihan. Sistem akan membaca data secara otomatis dan menempelkannya ke struk.</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              Auto-Scan Vision
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
+            <!-- Dropzone Upload -->
+            <div class="md:col-span-6">
+              <label for="proof-upload-input" id="proof-dropzone" class="group flex min-h-[190px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-blue-500 hover:bg-blue-50/40">
+                <div id="proof-placeholder" class="flex flex-col items-center">
+                  <div class="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-100 text-blue-600 transition group-hover:scale-105">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                    </svg>
+                  </div>
+                  <span class="text-sm font-semibold text-slate-800">Klik untuk upload foto struk</span>
+                  <span class="mt-1 text-xs text-slate-500">PNG, JPG, WEBP (Maks. 8MB)</span>
+                </div>
+                <img id="proof-thumbnail-preview" alt="Preview Bukti Upload" class="hidden max-h-40 w-auto rounded-xl object-contain shadow-sm" />
+              </label>
+              <input type="file" id="proof-upload-input" accept="image/*" class="hidden" />
+            </div>
+
+            <!-- Action & Scan Status -->
+            <div class="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 md:col-span-6">
+              <div>
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+                  <span>STATUS PEMINDAIAN</span>
+                  <span id="scan-badge" class="rounded-md bg-slate-200/80 px-2 py-0.5 text-slate-700">Siap</span>
+                </div>
+                <p id="scan-status-text" class="mt-2 text-sm leading-relaxed text-slate-700">
+                  Pilih gambar bukti struk untuk mengekstrak nominal, nomor pelanggan/rekening, token, atau referensi secara otomatis.
+                </p>
+
+                <div class="mt-3 flex items-center gap-3">
+                  <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+                    <input type="checkbox" id="attach-proof-to-receipt" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" checked />
+                    Tempelkan potongan/foto bukti ke struk
+                  </label>
+                </div>
+              </div>
+
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button type="button" id="btn-run-scan" disabled class="flex-1 rounded-xl bg-blue-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 sm:text-sm">
+                  Scan & Tempel Otomatis
+                </button>
+                <button type="button" id="btn-clear-proof" class="hidden rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Identitas Toko & Logo Toko -->
+        <div class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">3. Identitas & Logo Toko</h2>
+              <p class="mt-0.5 text-sm text-slate-600">Atur logo usaha, nama konter/loket, alamat, dan catatan kaki struk.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-reset-store-identity" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
+                Reset Default
+              </button>
+              <button type="button" id="btn-save-store-identity" class="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-blue-700">
+                Simpan Identitas Toko
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-5 flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:flex-row sm:items-center">
+            <div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-inner">
+              <img id="logo-thumb" src="" alt="Logo Toko" class="hidden h-full w-full object-contain p-1" />
+              <span id="logo-fallback" class="text-lg font-extrabold text-slate-400">LOGO</span>
+            </div>
+
+            <div class="flex-1">
+              <p class="text-sm font-semibold text-slate-800">Logo Toko / Loket</p>
+              <p class="text-xs text-slate-500">Tampil di bagian atas struk putih. Gunakan gambar transparan atau berlatar terang agar tajam saat dicetak.</p>
+              <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                <label for="logo-upload-input" class="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50">
+                  Upload Logo Toko
+                </label>
+                <input type="file" id="logo-upload-input" accept="image/*" class="hidden" />
+                <button type="button" id="btn-remove-logo" class="hidden rounded-xl px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50">
+                  Hapus Logo
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="store-name" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nama Toko / Loket</label>
+              <input type="text" id="store-name" value="BERKAH PAYMENT & CELL" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 shadow-2xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="store-phone" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">No. HP / CS Toko</label>
+              <input type="text" id="store-phone" value="0812-3456-7890" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 shadow-2xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="store-address" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Alamat Toko</label>
+              <input type="text" id="store-address" value="Jl. Sunan Kudus No. 48, Jekulo, Kudus" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="receipt-no" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">No. Struk / Transaksi</label>
+              <input type="text" id="receipt-no" value="TRX-20261209-8841" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 shadow-2xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="receipt-date" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Tanggal & Waktu</label>
+              <input type="text" id="receipt-date" value="09 Des 2026, 15:53 WIB" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Detail Produk Dinamis -->
+        <div class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 id="dynamic-section-title" class="text-sm font-bold uppercase tracking-wider text-slate-400">4. Detail Token Listrik</h2>
+              <p id="dynamic-section-desc" class="mt-0.5 text-sm text-slate-600">Lengkapi data pelanggan, nomor token, dan rincian biaya.</p>
+            </div>
+          </div>
+
+          <!-- Form Token Listrik -->
+          <div id="fields-token" class="product-fields grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="token-idpel" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">ID Pelanggan (IDPEL)</label>
+              <input type="text" id="token-idpel" value="521048829103" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="token-meter" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nomor Meter</label>
+              <input type="text" id="token-meter" value="14289056712" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="token-customer" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nama Pelanggan</label>
+              <input type="text" id="token-customer" value="AHMAD HIDAYAT" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="token-tariff" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Tarif / Daya</label>
+              <input type="text" id="token-tariff" value="R1T / 1300 VA" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="token-kwh" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Jumlah kWh</label>
+              <input type="text" id="token-kwh" value="68.4 kWh" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="token-code" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nomor Stroom / Token (20 Digit)</label>
+              <input type="text" id="token-code" value="4829-1054-7731-9028-6140" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-base font-bold tracking-wider text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+          </div>
+
+          <!-- Form Cetak Tagihan -->
+          <div id="fields-tagihan" class="product-fields hidden grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="bill-category" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Jenis Tagihan</label>
+              <input type="text" id="bill-category" value="PLN PASCABAYAR / PDAM" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="bill-id" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">No. Pelanggan / ID Tagihan</label>
+              <input type="text" id="bill-id" value="88901234567" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="bill-customer" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nama Pelanggan</label>
+              <input type="text" id="bill-customer" value="SITI NURJANAH" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="bill-period" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Periode Tagihan</label>
+              <input type="text" id="bill-period" value="DESEMBER 2026" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="bill-reff" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">No. Referensi / SN</label>
+              <input type="text" id="bill-reff" value="REF-TAG-992837461" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+          </div>
+
+          <!-- Form Bukti Transfer -->
+          <div id="fields-transfer" class="product-fields hidden grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label for="tf-sender-bank" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Bank / Sumber Dana</label>
+              <input type="text" id="tf-sender-bank" value="BANK BCA" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="tf-sender-name" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nama Pengirim</label>
+              <input type="text" id="tf-sender-name" value="RUDI SETIAWAN" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="tf-dest-bank" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Bank Tujuan</label>
+              <input type="text" id="tf-dest-bank" value="BANK MANDIRI" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="tf-dest-acc" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">No. Rekening Tujuan</label>
+              <input type="text" id="tf-dest-acc" value="1350098765432" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="tf-dest-name" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Nama Penerima</label>
+              <input type="text" id="tf-dest-name" value="PT MAJU JAYA SENTOSA" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+
+            <div>
+              <label for="tf-ref-no" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">No. Referensi / FT</label>
+              <input type="text" id="tf-ref-no" value="FT2612097741209" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+          </div>
+
+          <!-- Perhitungan Nominal & Total Bayar Otomatis -->
+          <div class="mt-6 border-t border-slate-200 pt-5">
+            <div class="mb-3 flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Kalkulasi Nominal & Total Bayar</span>
+              <span class="text-xs font-semibold text-blue-600">Otomatis Terhitung</span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label for="amount-main" id="amount-main-label" class="block text-xs font-semibold text-slate-600">Nominal Token (Rp)</label>
+                <input type="number" id="amount-main" min="0" step="100" value="100000" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm font-semibold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+              </div>
+
+              <div>
+                <label for="amount-admin" class="block text-xs font-semibold text-slate-600">Biaya Admin (Rp)</label>
+                <input type="number" id="amount-admin" min="0" step="100" value="3000" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm font-semibold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+              </div>
+
+              <div>
+                <label for="amount-discount" class="block text-xs font-semibold text-slate-600">Potongan / Diskon (Rp)</label>
+                <input type="number" id="amount-discount" min="0" step="100" value="0" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono-receipt text-sm font-semibold text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+              </div>
+            </div>
+
+            <div class="mt-4 flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3.5 text-white">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Total Bayar</span>
+              <span id="editor-total-preview" class="font-mono-receipt text-lg font-bold text-emerald-400">Rp 103.000</span>
+            </div>
+
+            <div class="mt-4">
+              <label for="receipt-footer" class="block text-xs font-semibold uppercase tracking-wide text-slate-600">Catatan Kaki Struk</label>
+              <input type="text" id="receipt-footer" value="Terima kasih telah bertransaksi. Simpan struk ini sebagai bukti sah." class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Live White Thermal Receipt Preview -->
+      <aside class="print-only-container lg:col-span-5 lg:sticky lg:top-24">
+        <div class="no-print mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Preview Struk Putih</span>
+            <span id="preview-mode-pill" class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">TOKEN LISTRIK</span>
+          </div>
+
+          <!-- Pilihan Ukuran Struk 58mm / 80mm -->
+          <div class="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shadow-2xs" role="group" aria-label="Ukuran Struk">
+            <button type="button" id="btn-size-58mm" data-size="58mm" class="receipt-size-btn rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition">
+              58mm
+            </button>
+            <button type="button" id="btn-size-80mm" data-size="80mm" class="receipt-size-btn rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:text-slate-900">
+              80mm
+            </button>
+          </div>
+        </div>
+
+        <!-- Wrapper Struk Putih -->
+        <div id="receipt-capture-area" class="receipt-size-58mm mx-auto w-full transition-all duration-200">
+          <div class="receipt-sawtooth-top"></div>
+
+          <article class="thermal-receipt px-5 py-6 font-mono-receipt text-[12px] leading-relaxed text-slate-900 sm:px-6">
+            <!-- Header Toko & Logo -->
+            <div class="flex flex-col items-center text-center">
+              <div id="receipt-logo-container" class="mb-2.5 hidden max-h-16 max-w-[140px] items-center justify-center">
+                <img id="receipt-logo-img" src="" alt="Logo Toko" class="max-h-16 w-auto object-contain" />
+              </div>
+              <h3 id="r-store-name" class="text-sm font-extrabold tracking-wide text-slate-950 uppercase">BERKAH PAYMENT & CELL</h3>
+              <p id="r-store-address" class="mt-0.5 text-[11px] leading-snug text-slate-600">Jl. Sunan Kudus No. 48, Jekulo, Kudus</p>
+              <p id="r-store-phone" class="text-[11px] text-slate-600">Telp/WA: 0812-3456-7890</p>
+              <div class="mt-2.5 inline-block rounded border border-slate-800 px-2.5 py-0.5 text-[10px] font-bold tracking-widest text-slate-900 uppercase" id="r-doc-badge">
+                STRUK TOKEN LISTRIK
+              </div>
+            </div>
+
+            <div class="dashed-divider my-3.5"></div>
+
+            <!-- Metadata Transaksi -->
+            <div class="space-y-1 text-[11px]">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">No. Struk</span>
+                <span id="r-receipt-no" class="font-semibold text-slate-900 text-right">TRX-20261209-8841</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Waktu</span>
+                <span id="r-receipt-date" class="font-semibold text-slate-900 text-right">09 Des 2026, 15:53 WIB</span>
+              </div>
+            </div>
+
+            <div class="dashed-divider my-3.5"></div>
+
+            <!-- Konten Spesifik Produk -->
+            <div id="r-product-body" class="space-y-1.5 text-[11px]">
+              <!-- Diperbarui otomatis via JS -->
+            </div>
+
+            <div class="dashed-divider my-3.5"></div>
+
+            <!-- Rincian Biaya & Total Bayar Otomatis -->
+            <div class="space-y-1.5 text-[11px]">
+              <div class="flex justify-between gap-2">
+                <span id="r-amount-main-label" class="text-slate-600">Nominal Token</span>
+                <span id="r-amount-main" class="font-semibold text-slate-900">Rp 100.000</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-600">Biaya Admin</span>
+                <span id="r-amount-admin" class="font-semibold text-slate-900">Rp 3.000</span>
+              </div>
+              <div id="r-discount-row" class="hidden justify-between gap-2 text-emerald-700">
+                <span>Potongan / Diskon</span>
+                <span id="r-amount-discount" class="font-semibold">- Rp 0</span>
+              </div>
+
+              <div class="dashed-divider my-2"></div>
+
+              <div class="flex items-baseline justify-between gap-2 pt-0.5 text-sm font-extrabold text-slate-950">
+                <span>TOTAL BAYAR</span>
+                <span id="r-total-bayar" class="text-base">Rp 103.000</span>
+              </div>
+            </div>
+
+            <!-- Bukti Struk Tertempel (Jika diaktifkan) -->
+            <div id="r-attached-proof-box" class="mt-4 hidden rounded-lg border border-slate-300 bg-slate-50/70 p-2">
+              <div class="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                <span>Lampiran Bukti Scan</span>
+                <span class="text-emerald-700">TERVERIFIKASI</span>
+              </div>
+              <img id="r-attached-proof-img" src="" alt="Bukti Struk Tertempel" class="max-h-36 w-full rounded object-contain bg-white p-1" />
+            </div>
+
+            <div class="dashed-divider my-4"></div>
+
+            <!-- Footer Struk -->
+            <div class="text-center">
+              <p id="r-footer-text" class="text-[11px] leading-snug text-slate-600">
+                Terima kasih telah bertransaksi. Simpan struk ini sebagai bukti sah.
+              </p>
+              <p class="mt-3 text-[10px] font-semibold tracking-widest text-slate-400 uppercase">*** LUNAS ***</p>
+            </div>
+          </article>
+
+          <div class="receipt-sawtooth-bottom"></div>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const VISION_MODEL = "gemini-3-flash-preview";
+      const STORE_IDENTITY_STORAGE_KEY = "strukscan_store_identity_v1";
+
+      // State Aplikasi
+      const state = {
+        productType: "token", // 'token' | 'tagihan' | 'transfer'
+        receiptSize: "58mm", // '58mm' | '80mm'
+        logoDataUrl: "",
+        proofDataUrl: "",
+        proofMimeType: "image/jpeg",
+        attachProof: true,
+        isScanning: false
+      };
+
+      // Referensi Elemen DOM
+      const el = {
+        toast: document.getElementById("toast-banner"),
+        toastMsg: document.getElementById("toast-message"),
+        toastIcon: document.getElementById("toast-icon"),
+
+        tabs: document.querySelectorAll(".product-tab"),
+        fieldSections: {
+          token: document.getElementById("fields-token"),
+          tagihan: document.getElementById("fields-tagihan"),
+          transfer: document.getElementById("fields-transfer")
+        },
+        dynamicSectionTitle: document.getElementById("dynamic-section-title"),
+        dynamicSectionDesc: document.getElementById("dynamic-section-desc"),
+        previewModePill: document.getElementById("preview-mode-pill"),
+
+        // Upload & Scan
+        proofInput: document.getElementById("proof-upload-input"),
+        proofPlaceholder: document.getElementById("proof-placeholder"),
+        proofThumb: document.getElementById("proof-thumbnail-preview"),
+        btnRunScan: document.getElementById("btn-run-scan"),
+        btnClearProof: document.getElementById("btn-clear-proof"),
+        scanBadge: document.getElementById("scan-badge"),
+        scanStatusText: document.getElementById("scan-status-text"),
+        attachProofCheckbox: document.getElementById("attach-proof-to-receipt"),
+
+        // Logo & Toko
+        logoInput: document.getElementById("logo-upload-input"),
+        logoThumb: document.getElementById("logo-thumb"),
+        logoFallback: document.getElementById("logo-fallback"),
+        btnRemoveLogo: document.getElementById("btn-remove-logo"),
+        btnSaveStoreIdentity: document.getElementById("btn-save-store-identity"),
+        btnResetStoreIdentity: document.getElementById("btn-reset-store-identity"),
+        storeName: document.getElementById("store-name"),
+        storePhone: document.getElementById("store-phone"),
+        storeAddress: document.getElementById("store-address"),
+        receiptNo: document.getElementById("receipt-no"),
+        receiptDate: document.getElementById("receipt-date"),
+        receiptFooter: document.getElementById("receipt-footer"),
+
+        // Fields Token
+        tokenIdpel: document.getElementById("token-idpel"),
+        tokenMeter: document.getElementById("token-meter"),
+        tokenCustomer: document.getElementById("token-customer"),
+        tokenTariff: document.getElementById("token-tariff"),
+        tokenKwh: document.getElementById("token-kwh"),
+        tokenCode: document.getElementById("token-code"),
+
+        // Ukuran Struk
+        receiptCaptureArea: document.getElementById("receipt-capture-area"),
+        sizeButtons: document.querySelectorAll(".receipt-size-btn"),
+
+        // Fields Tagihan
+        billCategory: document.getElementById("bill-category"),
+        billId: document.getElementById("bill-id"),
+        billCustomer: document.getElementById("bill-customer"),
+        billPeriod: document.getElementById("bill-period"),
+        billReff: document.getElementById("bill-reff"),
+
+        // Fields Transfer
+        tfSenderBank: document.getElementById("tf-sender-bank"),
+        tfSenderName: document.getElementById("tf-sender-name"),
+        tfDestBank: document.getElementById("tf-dest-bank"),
+        tfDestAcc: document.getElementById("tf-dest-acc"),
+        tfDestName: document.getElementById("tf-dest-name"),
+        tfRefNo: document.getElementById("tf-ref-no"),
+
+        // Nominal & Total
+        amountMainLabel: document.getElementById("amount-main-label"),
+        amountMain: document.getElementById("amount-main"),
+        amountAdmin: document.getElementById("amount-admin"),
+        amountDiscount: document.getElementById("amount-discount"),
+        editorTotalPreview: document.getElementById("editor-total-preview"),
+
+        // Preview Struk
+        receiptLogoContainer: document.getElementById("receipt-logo-container"),
+        receiptLogoImg: document.getElementById("receipt-logo-img"),
+        rStoreName: document.getElementById("r-store-name"),
+        rStoreAddress: document.getElementById("r-store-address"),
+        rStorePhone: document.getElementById("r-store-phone"),
+        rDocBadge: document.getElementById("r-doc-badge"),
+        rReceiptNo: document.getElementById("r-receipt-no"),
+        rReceiptDate: document.getElementById("r-receipt-date"),
+        rProductBody: document.getElementById("r-product-body"),
+        rAmountMainLabel: document.getElementById("r-amount-main-label"),
+        rAmountMain: document.getElementById("r-amount-main"),
+        rAmountAdmin: document.getElementById("r-amount-admin"),
+        rDiscountRow: document.getElementById("r-discount-row"),
+        rAmountDiscount: document.getElementById("r-amount-discount"),
+        rTotalBayar: document.getElementById("r-total-bayar"),
+        rAttachedProofBox: document.getElementById("r-attached-proof-box"),
+        rAttachedProofImg: document.getElementById("r-attached-proof-img"),
+        rFooterText: document.getElementById("r-footer-text"),
+
+        // Top Actions
+        btnResetDemo: document.getElementById("btn-reset-demo"),
+        btnDownloadPng: document.getElementById("btn-download-png"),
+        btnPrintReceipt: document.getElementById("btn-print-receipt")
+      };
+
+      // Utilitas Format Rupiah
+      function formatRupiah(num) {
+        const safeNum = Number.isFinite(num) ? Math.round(num) : 0;
+        return "Rp " + safeNum.toLocaleString("id-ID");
+      }
+
+      function parseNum(inputEl) {
+        const val = parseFloat(inputEl.value);
+        return Number.isFinite(val) && val >= 0 ? val : 0;
+      }
+
+      // Simpan & Muat Identitas Toko ke localStorage
+      function saveStoreIdentityToStorage(silent = false) {
+        try {
+          const payload = {
+            storeName: el.storeName.value,
+            storePhone: el.storePhone.value,
+            storeAddress: el.storeAddress.value,
+            receiptFooter: el.receiptFooter.value,
+            logoDataUrl: state.logoDataUrl || ""
+          };
+          localStorage.setItem(STORE_IDENTITY_STORAGE_KEY, JSON.stringify(payload));
+          if (!silent) {
+            showToast("Identitas & logo toko berhasil disimpan.");
+          }
+        } catch (err) {
+          if (!silent) {
+            showToast("Gagal menyimpan identitas toko (kapasitas penyimpanan penuh).", true);
+          }
+        }
+      }
+
+      function loadStoreIdentityFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORE_IDENTITY_STORAGE_KEY);
+          if (!raw) return false;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== "object") return false;
+
+          if (typeof saved.storeName === "string") el.storeName.value = saved.storeName;
+          if (typeof saved.storePhone === "string") el.storePhone.value = saved.storePhone;
+          if (typeof saved.storeAddress === "string") el.storeAddress.value = saved.storeAddress;
+          if (typeof saved.receiptFooter === "string") el.receiptFooter.value = saved.receiptFooter;
+          if (typeof saved.logoDataUrl === "string") state.logoDataUrl = saved.logoDataUrl;
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function resetStoreIdentityToDefault() {
+        el.storeName.value = "BERKAH PAYMENT & CELL";
+        el.storePhone.value = "0812-3456-7890";
+        el.storeAddress.value = "Jl. Sunan Kudus No. 48, Jekulo, Kudus";
+        el.receiptFooter.value = "Terima kasih telah bertransaksi. Simpan struk ini sebagai bukti sah.";
+        state.logoDataUrl = "";
+        el.logoInput.value = "";
+        try {
+          localStorage.removeItem(STORE_IDENTITY_STORAGE_KEY);
+        } catch (_) {}
+        renderReceipt();
+        showToast("Identitas toko dikembalikan ke bawaan.");
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // Notifikasi Toast
+      let toastTimer = null;
+      function showToast(message, isError = false) {
+        el.toastMsg.textContent = message;
+        el.toastIcon.textContent = isError ? "!" : "✓";
+        el.toastIcon.className = isError
+          ? "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-rose-500/20 text-rose-300 font-bold"
+          : "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300 font-bold";
+        el.toast.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.add("hidden");
+        }, 3600);
+      }
+
+      // Baca File sebagai DataURL
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      // Kompres & normalisasi gambar ke JPEG agar payload Gemini Vision stabil & tidak terlalu besar
+      function normalizeImageForVision(dataUrl, maxDim = 1600, quality = 0.85) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width || 1200;
+            let h = img.height || 1600;
+            if (w > maxDim || h > maxDim) {
+              const scale = Math.min(maxDim / w, maxDim / h);
+              w = Math.max(1, Math.round(w * scale));
+              h = Math.max(1, Math.round(h * scale));
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const jpegUrl = canvas.toDataURL("image/jpeg", quality);
+            const base64 = jpegUrl.split(",")[1] || "";
+            resolve({
+              jpegUrl,
+              base64,
+              mimeType: "image/jpeg"
+            });
+          };
+          img.onerror = () => {
+            const fallbackBase64 = (dataUrl.split(",")[1] || "");
+            resolve({
+              jpegUrl: dataUrl,
+              base64: fallbackBase64,
+              mimeType: "image/jpeg"
+            });
+          };
+          img.src = dataUrl;
+        });
+      }
+
+      // Ganti Jenis Produk Struk
+      function setProductType(type) {
+        state.productType = type;
+
+        el.tabs.forEach((tab) => {
+          const active = tab.dataset.type === type;
+          tab.className = active
+            ? "product-tab flex flex-col items-start rounded-2xl border-2 border-blue-600 bg-blue-50/70 p-3.5 text-left transition"
+            : "product-tab flex flex-col items-start rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-slate-300 hover:bg-slate-50";
+        });
+
+        Object.keys(el.fieldSections).forEach((key) => {
+          el.fieldSections[key].classList.toggle("hidden", key !== type);
+          el.fieldSections[key].classList.toggle("grid", key === type);
+        });
+
+        if (type === "token") {
+          el.dynamicSectionTitle.textContent = "4. Detail Token Listrik";
+          el.dynamicSectionDesc.textContent = "Lengkapi ID pelanggan, daya, kWh, dan nomor token 20 digit.";
+          el.amountMainLabel.textContent = "Nominal Token (Rp)";
+          el.rAmountMainLabel.textContent = "Nominal Token";
+          el.rDocBadge.textContent = "STRUK TOKEN LISTRIK";
+          el.previewModePill.textContent = "TOKEN LISTRIK";
+        } else if (type === "tagihan") {
+          el.dynamicSectionTitle.textContent = "4. Detail Cetak Tagihan";
+          el.dynamicSectionDesc.textContent = "Lengkapi kategori tagihan, ID pelanggan, periode, dan nomor referensi.";
+          el.amountMainLabel.textContent = "Nominal Tagihan (Rp)";
+          el.rAmountMainLabel.textContent = "Nominal Tagihan";
+          el.rDocBadge.textContent = "BUKTI PEMBAYARAN TAGIHAN";
+          el.previewModePill.textContent = "CETAK TAGIHAN";
+        } else {
+          el.dynamicSectionTitle.textContent = "4. Detail Bukti Transfer";
+          el.dynamicSectionDesc.textContent = "Lengkapi data pengirim, bank tujuan, rekening penerima, dan referensi.";
+          el.amountMainLabel.textContent = "Nominal Transfer (Rp)";
+          el.rAmountMainLabel.textContent = "Nominal Transfer";
+          el.rDocBadge.textContent = "BUKTI TRANSFER DANA";
+          el.previewModePill.textContent = "BUKTI TRANSFER";
+        }
+
+        renderReceipt();
+      }
+
+      // Render Ulang Preview Struk Putih & Total Bayar Otomatis
+      function renderReceipt() {
+        // Terapkan Ukuran Kertas Struk (58mm / 80mm)
+        const is58 = state.receiptSize === "58mm";
+        el.receiptCaptureArea.classList.toggle("receipt-size-58mm", is58);
+        el.receiptCaptureArea.classList.toggle("receipt-size-80mm", !is58);
+        el.sizeButtons.forEach((btn) => {
+          const active = btn.dataset.size === state.receiptSize;
+          btn.className = active
+            ? "receipt-size-btn rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white transition"
+            : "receipt-size-btn rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:text-slate-900";
+        });
+
+        // Logo Toko
+        if (state.logoDataUrl) {
+          el.receiptLogoImg.src = state.logoDataUrl;
+          el.receiptLogoContainer.classList.remove("hidden");
+          el.receiptLogoContainer.classList.add("flex");
+          el.logoThumb.src = state.logoDataUrl;
+          el.logoThumb.classList.remove("hidden");
+          el.logoFallback.classList.add("hidden");
+          el.btnRemoveLogo.classList.remove("hidden");
+        } else {
+          el.receiptLogoImg.src = "";
+          el.receiptLogoContainer.classList.add("hidden");
+          el.receiptLogoContainer.classList.remove("flex");
+          el.logoThumb.src = "";
+          el.logoThumb.classList.add("hidden");
+          el.logoFallback.classList.remove("hidden");
+          el.btnRemoveLogo.classList.add("hidden");
+        }
+
+        // Info Toko & Meta
+        el.rStoreName.textContent = el.storeName.value.trim() || "NAMA TOKO";
+        el.rStoreAddress.textContent = el.storeAddress.value.trim() || "-";
+        const phoneVal = el.storePhone.value.trim();
+        el.rStorePhone.textContent = phoneVal ? `Telp/WA: ${phoneVal}` : "";
+        el.rReceiptNo.textContent = el.receiptNo.value.trim() || "-";
+        el.rReceiptDate.textContent = el.receiptDate.value.trim() || "-";
+        el.rFooterText.textContent = el.receiptFooter.value.trim() || "Terima kasih atas transaksi Anda.";
+
+        // Isi Bagian Tengah Sesuai Produk
+        let rowsHtml = "";
+        const rowItem = (label, value, extraClass = "text-slate-900 font-semibold") => `
+          <div class="flex justify-between gap-3">
+            <span class="shrink-0 text-slate-500">${escapeHtml(label)}</span>
+            <span class="text-right break-all ${extraClass}">${escapeHtml(value || "-")}</span>
+          </div>
+        `;
+
+        if (state.productType === "token") {
+          rowsHtml += rowItem("IDPEL", el.tokenIdpel.value);
+          rowsHtml += rowItem("No. Meter", el.tokenMeter.value);
+          rowsHtml += rowItem("Nama", el.tokenCustomer.value);
+          rowsHtml += rowItem("Tarif/Daya", el.tokenTariff.value);
+          rowsHtml += rowItem("Jml kWh", el.tokenKwh.value);
+          rowsHtml += `
+            <div class="mt-2 rounded-lg border border-slate-800 bg-slate-50 p-2.5 text-center">
+              <div class="text-[10px] font-bold tracking-wider text-slate-500 uppercase">STROOM / TOKEN</div>
+              <div class="mt-1 text-sm font-extrabold tracking-wider text-slate-950 break-all">${escapeHtml(el.tokenCode.value || "-")}</div>
+            </div>
+          `;
+        } else if (state.productType === "tagihan") {
+          rowsHtml += rowItem("Layanan", el.billCategory.value);
+          rowsHtml += rowItem("ID Tagihan", el.billId.value);
+          rowsHtml += rowItem("Nama", el.billCustomer.value);
+          rowsHtml += rowItem("Periode", el.billPeriod.value);
+          rowsHtml += rowItem("No. Ref", el.billReff.value);
+        } else {
+          rowsHtml += rowItem("Bank Asal", el.tfSenderBank.value);
+          rowsHtml += rowItem("Pengirim", el.tfSenderName.value);
+          rowsHtml += rowItem("Bank Tujuan", el.tfDestBank.value);
+          rowsHtml += rowItem("No. Rek", el.tfDestAcc.value);
+          rowsHtml += rowItem("Penerima", el.tfDestName.value);
+          rowsHtml += rowItem("No. Ref", el.tfRefNo.value);
+        }
+
+        el.rProductBody.innerHTML = rowsHtml;
+
+        // Perhitungan Otomatis Total Bayar
+        const mainAmt = parseNum(el.amountMain);
+        const adminAmt = parseNum(el.amountAdmin);
+        const discountAmt = parseNum(el.amountDiscount);
+        const totalBayar = Math.max(0, mainAmt + adminAmt - discountAmt);
+
+        el.rAmountMain.textContent = formatRupiah(mainAmt);
+        el.rAmountAdmin.textContent = formatRupiah(adminAmt);
+
+        if (discountAmt > 0) {
+          el.rDiscountRow.classList.remove("hidden");
+          el.rDiscountRow.classList.add("flex");
+          el.rAmountDiscount.textContent = "- " + formatRupiah(discountAmt);
+        } else {
+          el.rDiscountRow.classList.add("hidden");
+          el.rDiscountRow.classList.remove("flex");
+        }
+
+        el.rTotalBayar.textContent = formatRupiah(totalBayar);
+        el.editorTotalPreview.textContent = formatRupiah(totalBayar);
+
+        // Lampiran Bukti Scan
+        if (state.proofDataUrl && state.attachProof) {
+          el.rAttachedProofImg.src = state.proofDataUrl;
+          el.rAttachedProofBox.classList.remove("hidden");
+        } else {
+          el.rAttachedProofImg.src = "";
+          el.rAttachedProofBox.classList.add("hidden");
+        }
+      }
+
+      // Fetch dengan Exponential Backoff
+      async function fetchWithBackoff(url, options, maxRetries = 4) {
+        let delay = 1000;
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          try {
+            const response = await fetch(url, options);
+            if (response.status !== 429 && response.status < 500) {
+              return response;
+            }
+            if (attempt === maxRetries) {
+              return response;
+            }
+          } catch (err) {
+            if (attempt === maxRetries) {
+              throw err;
+            }
+          }
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          delay *= 2;
+        }
+      }
+
+      // Scan Bukti Struk Otomatis Menggunakan Gemini Vision
+      async function scanProofAutomatically() {
+        if (!state.proofDataUrl || state.isScanning) return;
+
+        state.isScanning = true;
+        el.btnRunScan.disabled = true;
+        el.btnRunScan.textContent = "Memindai...";
+        el.scanBadge.textContent = "Proses";
+        el.scanBadge.className = "rounded-md bg-blue-100 px-2 py-0.5 text-blue-700 font-semibold";
+        el.scanStatusText.textContent = "Sedang membaca teks, nominal, nomor meter/ID, dan rincian struk secara otomatis...";
+
+        try {
+          const normalized = await normalizeImageForVision(state.proofDataUrl);
+          const base64Data = normalized.base64;
+          if (!base64Data) {
+            throw new Error("Data gambar kosong atau tidak valid.");
+          }
+
+          const prompt = `Analisis gambar bukti struk/pembayaran/transfer/tagihan ini secara akurat.
+Kembalikan HANYA JSON murni tanpa markdown code block dengan struktur berikut:
+{
+  "detectedType": "token" | "tagihan" | "transfer",
+  "receiptNo": string,
+  "dateTime": string,
+  "customerName": string,
+  "customerId": string,
+  "meterNumber": string,
+  "tokenCode": string,
+  "tariffPower": string,
+  "kwh": string,
+  "billCategory": string,
+  "billPeriod": string,
+  "senderBank": string,
+  "senderName": string,
+  "destBank": string,
+  "destAccount": string,
+  "destName": string,
+  "refNumber": string,
+  "mainAmount": number,
+  "adminAmount": number,
+  "discountAmount": number
+}
+Catatan:
+- Nominal angka (mainAmount, adminAmount, discountAmount) harus berupa angka murni (tanpa Rp, titik, atau koma), isi 0 jika tidak ada.
+- Jika field tidak ditemukan pada gambar, isi string kosong "".`;
+
+          const url = "/.netlify/functions/scan";
+          const payload = {
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType: normalized.mimeType,
+                      data: base64Data
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json"
+            }
+          };
+
+          const response = await fetchWithBackoff(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            let errDetail = `HTTP ${response.status}`;
+            try {
+              const errJson = await response.json();
+              if (errJson?.error?.message) {
+                errDetail = `${response.status}: ${errJson.error.message}`;
+              }
+            } catch (_) {}
+            throw new Error(errDetail);
+          }
+
+          const data = await response.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.find((p) => typeof p.text === "string")?.text || "";
+          const cleanedText = rawText.replace(/```json|```/gi, "").trim();
+          const jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
+          if (!jsonMatch) {
+            throw new Error("Format hasil scan tidak terbaca.");
+          }
+
+          const parsed = JSON.parse(jsonMatch[0]);
+
+          // Terapkan jenis produk jika terdeteksi valid
+          if (["token", "tagihan", "transfer"].includes(parsed.detectedType)) {
+            setProductType(parsed.detectedType);
+          }
+
+          // Tempelkan field umum
+          if (parsed.receiptNo) el.receiptNo.value = parsed.receiptNo;
+          if (parsed.dateTime) el.receiptDate.value = parsed.dateTime;
+
+          // Tempelkan field sesuai tipe
+          if (state.productType === "token") {
+            if (parsed.customerId) el.tokenIdpel.value = parsed.customerId;
+            if (parsed.meterNumber) el.tokenMeter.value = parsed.meterNumber;
+            if (parsed.customerName) el.tokenCustomer.value = parsed.customerName;
+            if (parsed.tariffPower) el.tokenTariff.value = parsed.tariffPower;
+            if (parsed.kwh) el.tokenKwh.value = parsed.kwh;
+            if (parsed.tokenCode) el.tokenCode.value = parsed.tokenCode;
+          } else if (state.productType === "tagihan") {
+            if (parsed.billCategory) el.billCategory.value = parsed.billCategory;
+            if (parsed.customerId) el.billId.value = parsed.customerId;
+            if (parsed.customerName) el.billCustomer.value = parsed.customerName;
+            if (parsed.billPeriod) el.billPeriod.value = parsed.billPeriod;
+            if (parsed.refNumber) el.billReff.value = parsed.refNumber;
+          } else {
+            if (parsed.senderBank) el.tfSenderBank.value = parsed.senderBank;
+            if (parsed.senderName) el.tfSenderName.value = parsed.senderName;
+            if (parsed.destBank) el.tfDestBank.value = parsed.destBank;
+            if (parsed.destAccount) el.tfDestAcc.value = parsed.destAccount;
+            if (parsed.destName) el.tfDestName.value = parsed.destName;
+            if (parsed.refNumber) el.tfRefNo.value = parsed.refNumber;
+          }
+
+          // Tempelkan nominal & hitung otomatis total bayar
+          const mainNum = Number(parsed.mainAmount);
+          const adminNum = Number(parsed.adminAmount);
+          const discountNum = Number(parsed.discountAmount);
+          if (Number.isFinite(mainNum) && mainNum > 0) {
+            el.amountMain.value = Math.round(mainNum);
+          }
+          if (Number.isFinite(adminNum) && adminNum >= 0) {
+            el.amountAdmin.value = Math.round(adminNum);
+          }
+          if (Number.isFinite(discountNum) && discountNum >= 0) {
+            el.amountDiscount.value = Math.round(discountNum);
+          }
+
+          renderReceipt();
+
+          el.scanBadge.textContent = "Selesai";
+          el.scanBadge.className = "rounded-md bg-emerald-100 px-2 py-0.5 text-emerald-700 font-semibold";
+          el.scanStatusText.textContent = "Data bukti berhasil dipindai, ditempelkan ke form, dan total bayar telah dihitung otomatis.";
+          showToast("Scan otomatis selesai & data ditempelkan ke struk!");
+        } catch (err) {
+          const reason = err?.message ? ` (${err.message})` : "";
+          el.scanBadge.textContent = "Manual";
+          el.scanBadge.className = "rounded-md bg-amber-100 px-2 py-0.5 text-amber-800 font-semibold";
+          el.scanStatusText.textContent = `Scan otomatis gagal${reason}. Gambar tetap tertempel ke struk—silakan isi/koreksi data secara manual.`;
+          showToast("Scan otomatis gagal, gambar tetap tertempel untuk diedit manual.", true);
+        } finally {
+          state.isScanning = false;
+          el.btnRunScan.disabled = !state.proofDataUrl;
+          el.btnRunScan.textContent = "Scan & Tempel Otomatis";
+        }
+      }
+
+      // Handler Upload Bukti Struk
+      el.proofInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (file.size > 8 * 1024 * 1024) {
+          showToast("Ukuran file maksimal 8MB.", true);
+          return;
+        }
+
+        try {
+          const dataUrl = await readFileAsDataUrl(file);
+          state.proofDataUrl = dataUrl;
+          state.proofMimeType = file.type || "image/jpeg";
+
+          el.proofThumb.src = dataUrl;
+          el.proofThumb.classList.remove("hidden");
+          el.proofPlaceholder.classList.add("hidden");
+          el.btnClearProof.classList.remove("hidden");
+          el.btnRunScan.disabled = false;
+
+          renderReceipt();
+          await scanProofAutomatically();
+        } catch (err) {
+          showToast("Gagal memuat gambar bukti struk.", true);
+        }
+      });
+
+      el.btnRunScan.addEventListener("click", () => {
+        scanProofAutomatically();
+      });
+
+      el.btnClearProof.addEventListener("click", () => {
+        state.proofDataUrl = "";
+        el.proofInput.value = "";
+        el.proofThumb.src = "";
+        el.proofThumb.classList.add("hidden");
+        el.proofPlaceholder.classList.remove("hidden");
+        el.btnClearProof.classList.add("hidden");
+        el.btnRunScan.disabled = true;
+        el.scanBadge.textContent = "Siap";
+        el.scanBadge.className = "rounded-md bg-slate-200/80 px-2 py-0.5 text-slate-700";
+        el.scanStatusText.textContent = "Pilih gambar bukti struk untuk mengekstrak nominal, nomor pelanggan/rekening, token, atau referensi secara otomatis.";
+        renderReceipt();
+      });
+
+      el.attachProofCheckbox.addEventListener("change", (e) => {
+        state.attachProof = e.target.checked;
+        renderReceipt();
+      });
+
+      // Handler Upload & Hapus Logo Toko
+      el.logoInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          state.logoDataUrl = await readFileAsDataUrl(file);
+          renderReceipt();
+          saveStoreIdentityToStorage(true);
+          showToast("Logo toko diperbarui & disimpan.");
+        } catch (err) {
+          showToast("Gagal memuat logo toko.", true);
+        }
+      });
+
+      el.btnRemoveLogo.addEventListener("click", () => {
+        state.logoDataUrl = "";
+        el.logoInput.value = "";
+        renderReceipt();
+        saveStoreIdentityToStorage(true);
+        showToast("Logo toko dihapus.");
+      });
+
+      el.btnSaveStoreIdentity.addEventListener("click", () => {
+        saveStoreIdentityToStorage(false);
+      });
+
+      el.btnResetStoreIdentity.addEventListener("click", () => {
+        resetStoreIdentityToDefault();
+      });
+
+      // Event Listener Tab Jenis Produk
+      el.tabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          setProductType(tab.dataset.type);
+        });
+      });
+
+      // Sinkronisasi Real-Time Semua Input ke Struk Putih
+      const allWatchedInputs = [
+        el.storeName, el.storePhone, el.storeAddress, el.receiptNo, el.receiptDate, el.receiptFooter,
+        el.tokenIdpel, el.tokenMeter, el.tokenCustomer, el.tokenTariff, el.tokenKwh, el.tokenCode,
+        el.billCategory, el.billId, el.billCustomer, el.billPeriod, el.billReff,
+        el.tfSenderBank, el.tfSenderName, el.tfDestBank, el.tfDestAcc, el.tfDestName, el.tfRefNo,
+        el.amountMain, el.amountAdmin, el.amountDiscount
+      ];
+
+      allWatchedInputs.forEach((input) => {
+        input.addEventListener("input", renderReceipt);
+      });
+
+      // Handler Pilihan Ukuran Struk 58mm / 80mm
+      el.sizeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.receiptSize = btn.dataset.size === "80mm" ? "80mm" : "58mm";
+          renderReceipt();
+          showToast(`Ukuran struk diatur ke ${state.receiptSize}.`);
+        });
+      });
+
+      // Reset Contoh Data
+      el.btnResetDemo.addEventListener("click", () => {
+        el.storeName.value = "BERKAH PAYMENT & CELL";
+        el.storePhone.value = "0812-3456-7890";
+        el.storeAddress.value = "Jl. Sunan Kudus No. 48, Jekulo, Kudus";
+        el.receiptNo.value = "TRX-20261209-8841";
+        el.receiptDate.value = "09 Des 2026, 15:53 WIB";
+        el.amountMain.value = "100000";
+        el.amountAdmin.value = "3000";
+        el.amountDiscount.value = "0";
+        renderReceipt();
+        showToast("Data contoh dimuat ulang.");
+      });
+
+      // Cetak Struk
+      el.btnPrintReceipt.addEventListener("click", () => {
+        window.print();
+      });
+
+      // Utilitas pembungkus teks pada Canvas
+      function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, align = "left") {
+        ctx.save();
+        ctx.textAlign = align;
+        const words = String(text || "").split(/\s+/).filter(Boolean);
+        if (words.length === 0) {
+          ctx.restore();
+          return y;
+        }
+        let line = "";
+        let currY = y;
+        for (let i = 0; i < words.length; i++) {
+          const word = words[i];
+          const testLine = line ? line + " " + word : word;
+          if (ctx.measureText(testLine).width > maxWidth && line) {
+            ctx.fillText(line, x, currY);
+            line = word;
+            currY += lineHeight;
+          } else {
+            line = testLine;
+          }
+        }
+        if (line) {
+          ctx.fillText(line, x, currY);
+          currY += lineHeight;
+        }
+        ctx.restore();
+        return currY;
+      }
+
+      // Utilitas pemuat gambar aman untuk Canvas
+      function loadImageSafe(src) {
+        return new Promise((resolve) => {
+          if (!src) return resolve(null);
+          const image = new Image();
+          image.crossOrigin = "anonymous";
+          image.onload = () => resolve(image);
+          image.onerror = () => resolve(null);
+          image.src = src;
+        });
+      }
+
+      // Ekspor Struk Putih ke PNG menggunakan 2D Canvas (bebas taint/CORS)
+      el.btnDownloadPng.addEventListener("click", async () => {
+        try {
+          const is58 = state.receiptSize === "58mm";
+          const width = is58 ? 340 : 460;
+          const padX = is58 ? 20 : 28;
+          const contentWidth = width - padX * 2;
+          const centerX = width / 2;
+          const scale = 2;
+          const measureCanvas = document.createElement("canvas");
+
+          const drawDashedLine = (ctx, y) => {
+            ctx.save();
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(padX, y);
+            ctx.lineTo(width - padX, y);
+            ctx.stroke();
+            ctx.restore();
+          };
+
+          const drawKeyValueRow = (ctx, label, value, y, boldValue = false) => {
+            ctx.save();
+            ctx.font = "500 12px 'JetBrains Mono', monospace";
+            ctx.fillStyle = "#64748b";
+            ctx.textAlign = "left";
+            ctx.fillText(String(label || ""), padX, y);
+
+            ctx.font = `${boldValue ? "700" : "600"} 12px 'JetBrains Mono', monospace`;
+            ctx.fillStyle = "#0f172a";
+            const maxValWidth = contentWidth * 0.62;
+            const nextY = drawWrappedText(ctx, String(value || "-"), width - padX, y, maxValWidth, 16, "right");
+            ctx.restore();
+            return Math.max(y + 18, nextY + 2);
+          };
+
+          const drawReceiptToCanvas = async (targetCanvas) => {
+            const ctx = targetCanvas.getContext("2d");
+            ctx.save();
+            ctx.scale(scale, scale);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, targetCanvas.height / scale);
+
+            let y = 26;
+
+            const logoImg = state.logoDataUrl ? await loadImageSafe(state.logoDataUrl) : null;
+            if (logoImg && logoImg.width && logoImg.height) {
+              const maxLogoW = is58 ? 110 : 140;
+              const maxLogoH = 54;
+              const ratio = Math.min(maxLogoW / logoImg.width, maxLogoH / logoImg.height);
+              const lw = Math.round(logoImg.width * ratio);
+              const lh = Math.round(logoImg.height * ratio);
+              ctx.drawImage(logoImg, Math.round(centerX - lw / 2), y, lw, lh);
+              y += lh + 10;
+            }
+
+            ctx.fillStyle = "#090d16";
+            ctx.font = `800 ${is58 ? 14 : 16}px 'JetBrains Mono', monospace`;
+            y = drawWrappedText(ctx, (el.storeName.value.trim() || "NAMA TOKO").toUpperCase(), centerX, y, contentWidth, 20, "center");
+
+            ctx.fillStyle = "#475569";
+            ctx.font = "400 11px 'JetBrains Mono', monospace";
+            y = drawWrappedText(ctx, el.storeAddress.value.trim() || "-", centerX, y + 2, contentWidth, 15, "center");
+
+            const phoneStr = el.storePhone.value.trim();
+            if (phoneStr) {
+              y = drawWrappedText(ctx, `Telp/WA: ${phoneStr}`, centerX, y + 1, contentWidth, 15, "center");
+            }
+
+            const badgeText = el.rDocBadge.textContent.trim() || "STRUK";
+            ctx.font = "700 10px 'JetBrains Mono', monospace";
+            const badgeW = Math.min(contentWidth, ctx.measureText(badgeText).width + 18);
+            const badgeH = 20;
+            const badgeX = Math.round(centerX - badgeW / 2);
+            y += 6;
+            ctx.strokeStyle = "#1e293b";
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(badgeX, y, badgeW, badgeH);
+            ctx.fillStyle = "#0f172a";
+            ctx.textAlign = "center";
+            ctx.fillText(badgeText, centerX, y + 13.5);
+            y += badgeH + 14;
+
+            drawDashedLine(ctx, y);
+            y += 18;
+
+            y = drawKeyValueRow(ctx, "No. Struk", el.receiptNo.value.trim() || "-", y, true);
+            y = drawKeyValueRow(ctx, "Waktu", el.receiptDate.value.trim() || "-", y, true);
+
+            y += 4;
+            drawDashedLine(ctx, y);
+            y += 18;
+
+            if (state.productType === "token") {
+              y = drawKeyValueRow(ctx, "IDPEL", el.tokenIdpel.value, y, true);
+              y = drawKeyValueRow(ctx, "No. Meter", el.tokenMeter.value, y, true);
+              y = drawKeyValueRow(ctx, "Nama", el.tokenCustomer.value, y, true);
+              y = drawKeyValueRow(ctx, "Tarif/Daya", el.tokenTariff.value, y, true);
+              y = drawKeyValueRow(ctx, "Jml kWh", el.tokenKwh.value, y, true);
+
+              y += 6;
+              const boxH = 54;
+              ctx.fillStyle = "#f8fafc";
+              ctx.fillRect(padX, y, contentWidth, boxH);
+              ctx.strokeStyle = "#1e293b";
+              ctx.lineWidth = 1.2;
+              ctx.strokeRect(padX, y, contentWidth, boxH);
+
+              ctx.fillStyle = "#64748b";
+              ctx.font = "700 10px 'JetBrains Mono', monospace";
+              ctx.textAlign = "center";
+              ctx.fillText("STROOM / TOKEN", centerX, y + 16);
+
+              ctx.fillStyle = "#090d16";
+              ctx.font = `800 ${is58 ? 13 : 15}px 'JetBrains Mono', monospace`;
+              drawWrappedText(ctx, el.tokenCode.value || "-", centerX, y + 35, contentWidth - 12, 16, "center");
+              y += boxH + 12;
+            } else if (state.productType === "tagihan") {
+              y = drawKeyValueRow(ctx, "Layanan", el.billCategory.value, y, true);
+              y = drawKeyValueRow(ctx, "ID Tagihan", el.billId.value, y, true);
+              y = drawKeyValueRow(ctx, "Nama", el.billCustomer.value, y, true);
+              y = drawKeyValueRow(ctx, "Periode", el.billPeriod.value, y, true);
+              y = drawKeyValueRow(ctx, "No. Ref", el.billReff.value, y, true);
+              y += 4;
+            } else {
+              y = drawKeyValueRow(ctx, "Bank Asal", el.tfSenderBank.value, y, true);
+              y = drawKeyValueRow(ctx, "Pengirim", el.tfSenderName.value, y, true);
+              y = drawKeyValueRow(ctx, "Bank Tujuan", el.tfDestBank.value, y, true);
+              y = drawKeyValueRow(ctx, "No. Rek", el.tfDestAcc.value, y, true);
+              y = drawKeyValueRow(ctx, "Penerima", el.tfDestName.value, y, true);
+              y = drawKeyValueRow(ctx, "No. Ref", el.tfRefNo.value, y, true);
+              y += 4;
+            }
+
+            drawDashedLine(ctx, y);
+            y += 18;
+
+            const mainAmt = parseNum(el.amountMain);
+            const adminAmt = parseNum(el.amountAdmin);
+            const discountAmt = parseNum(el.amountDiscount);
+            const totalBayar = Math.max(0, mainAmt + adminAmt - discountAmt);
+
+            y = drawKeyValueRow(ctx, el.rAmountMainLabel.textContent || "Nominal", formatRupiah(mainAmt), y, true);
+            y = drawKeyValueRow(ctx, "Biaya Admin", formatRupiah(adminAmt), y, true);
+
+            if (discountAmt > 0) {
+              y = drawKeyValueRow(ctx, "Potongan", "- " + formatRupiah(discountAmt), y, true);
+            }
+
+            y += 4;
+            drawDashedLine(ctx, y);
+            y += 20;
+
+            ctx.font = `800 ${is58 ? 14 : 15}px 'JetBrains Mono', monospace`;
+            ctx.fillStyle = "#090d16";
+            ctx.textAlign = "left";
+            ctx.fillText("TOTAL BAYAR", padX, y);
+            ctx.textAlign = "right";
+            ctx.fillText(formatRupiah(totalBayar), width - padX, y);
+            y += 18;
+
+            if (state.proofDataUrl && state.attachProof) {
+              const proofImg = await loadImageSafe(state.proofDataUrl);
+              if (proofImg && proofImg.width && proofImg.height) {
+                y += 8;
+                const boxW = contentWidth;
+                const maxProofH = 140;
+                const ratio = Math.min((boxW - 16) / proofImg.width, maxProofH / proofImg.height);
+                const pw = Math.round(proofImg.width * ratio);
+                const ph = Math.round(proofImg.height * ratio);
+                const boxH = ph + 34;
+
+                ctx.fillStyle = "#f8fafc";
+                ctx.fillRect(padX, y, boxW, boxH);
+                ctx.strokeStyle = "#cbd5e1";
+                ctx.lineWidth = 1;
+                ctx.strokeRect(padX, y, boxW, boxH);
+
+                ctx.fillStyle = "#475569";
+                ctx.font = "700 10px 'JetBrains Mono', monospace";
+                ctx.textAlign = "left";
+                ctx.fillText("LAMPIRAN BUKTI SCAN", padX + 8, y + 15);
+
+                ctx.drawImage(proofImg, Math.round(centerX - pw / 2), y + 22, pw, ph);
+                y += boxH + 10;
+              }
+            }
+
+            y += 8;
+            drawDashedLine(ctx, y);
+            y += 18;
+
+            ctx.fillStyle = "#475569";
+            ctx.font = "400 11px 'JetBrains Mono', monospace";
+            y = drawWrappedText(ctx, el.receiptFooter.value.trim() || "Terima kasih telah bertransaksi.", centerX, y, contentWidth, 15, "center");
+
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "700 10px 'JetBrains Mono', monospace";
+            ctx.textAlign = "center";
+            ctx.fillText("*** LUNAS ***", centerX, y + 14);
+            y += 30;
+
+            ctx.restore();
+            return y;
+          };
+
+          // Kalkulasi tinggi dahulu menggunakan canvas sementara
+          measureCanvas.width = width * scale;
+          measureCanvas.height = 2400 * scale;
+          const totalHeight = await drawReceiptToCanvas(measureCanvas);
+
+          const finalCanvas = document.createElement("canvas");
+          finalCanvas.width = width * scale;
+          finalCanvas.height = Math.ceil(totalHeight) * scale;
+          await drawReceiptToCanvas(finalCanvas);
+
+          const pngUrl = finalCanvas.toDataURL("image/png");
+          const link = document.createElement("a");
+          link.download = `struk-${state.productType}-${state.receiptSize}-${Date.now()}.png`;
+          link.href = pngUrl;
+          link.click();
+          showToast(`Gambar struk ${state.receiptSize} berhasil diunduh (PNG).`);
+        } catch (err) {
+          showToast("Gagal mengekspor gambar struk.", true);
+        }
+      });
+
+      // Inisialisasi Awal
+      const hasSavedStore = loadStoreIdentityFromStorage();
+      setProductType("token");
+      renderReceipt();
+      if (hasSavedStore) {
+        showToast("Identitas toko tersimpan dimuat otomatis.");
+      }
+    })();
+  </script>
+</body>
+</html>
